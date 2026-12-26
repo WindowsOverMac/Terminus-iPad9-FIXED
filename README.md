@@ -82,7 +82,12 @@ xcodebuild -project Terminus.xcodeproj -scheme Terminus -configuration Release \
 
 ## البناء عبر Codemagic
 
-الملف `codemagic.yaml` في جذر المستودع يعرّف workflow-jين: `build-ipad9-unsigned` (لا يحتاج شهادة) و`build-ipad9-signed` (يستخدم Environment Group باسم `terminus_signing` يحوي `SIGNING_P12` و`SIGNING_P12_PASSWORD` و`SIGNING_PROVISION_PROFILE` و`SIGNING_IDENTITY` الاختياري). اربط المستودع في Codemagic واختر أحد الـ workflows. لتبديل عناوين `host_statistics64` إلى `+0x8000`، ضع المتغير `EXTRA_DEFS` بقيمة `IPAD9_FIXUP_BASE_PLUS_8000=1`.
+الملف `codemagic.yaml` في جذر المستودع يعرّف 3 workflows:
+- `build-ipad9-unsigned`: IPA غير موقّع بالعناوين المشتقّة من الكيرنل كاش.
+- `build-ipad9-fixup8000-unsigned`: نفس النسخة مع `IPAD9_FIXUP_BASE_PLUS_8000=1` (الموصى بها بعد نتيجة الاختبار أدناه).
+- `build-ipad9-signed`: يوقّع الـ IPA باستخدام Environment Group باسم `terminus_signing` يحوي `SIGNING_P12` و`SIGNING_P12_PASSWORD` و`SIGNING_PROVISION_PROFILE` و`SIGNING_IDENTITY` الاختياري.
+
+اربط المستودع في Codemagic واختر الـ workflow المناسب.
 
 ## التحقق على الجهاز
 
@@ -91,6 +96,28 @@ xcodebuild -project Terminus.xcodeproj -scheme Terminus -configuration Release \
 - إن ظهر خطأ في `error 59 / bad program image` ⇒ جهاز A13 يحتاج مسار **compiler-clone transport**
   بمعمارية `h12` ورمز MLIR `h12g` (موثّق في README الخاص بـ OffsetFinder2).
 - إن فشل فحص `host_statistics64` ⇒ جرّب متغير `IPAD9_FIXUP_BASE_PLUS_8000=1`.
+
+### نتيجة الاختبار الحقيقي على iPad12,1 / 24A446 (ديسمبر 2026)
+
+تأكّدت على الجهاز صحة الأجزاء الأساسية من البروفايل:
+```
+HWX_LAYOUT native_read maps=0x52bc,0x53cc,0x54dc,0x55ec common_index=16 capacity=32
+HWX_LAYOUT zero maps=0x45f0/0x4724
+templates verified (read/write_max/write_exact/zero64) hwx_subtype=3
+KASLR RESOLVED slide=0x00000000403a0000 base=0xfffffff0473ac000
+EXACT_SCRATCH READY writes=82 fixed_copyout_relay=ready
+KASLR PASS ... exact_store=ready fixed_copyout_relay=ready
+KRW_API INIT ready capabilities=0xbff
+```
+أي أن هندسة حاملات ANE، والـ scratch، والـ templates، والـ staticKernelBase/traceRingCounter كلها صحيحة.
+
+لكن اختبار `PROOF_BULK` فشل في خطوة إعادة توجيه ack:
+```
+KBULK END partial=1 pointer_restored=1 ack_ready=0
+FAIL ... acknowledgement cache observed 0x0000000000000008
+       instead of 0xfffffff04afb98ec; cleanup=PASS
+```
+القيمة `0xfffffff04afb98ec` هي بالضبط `bulkReadDataBase + slide` من البروفايل الافتراضي؛ أي أن عناوين `host_statistics64` data bases تحتاج الإزاحة `+0x8000` (كما في بروفايل `iphone12,8-24A446` المُتحقَّق منه). **الحل:**ابنِ وثبّت `build-ipad9-fixup8000-unsigned` ثم أعد `RUN TESTS`؛ من المتوقع أن يظهر `KRW PROOF PASS`.
 
 ## إعادة توليد الأوفستات
 

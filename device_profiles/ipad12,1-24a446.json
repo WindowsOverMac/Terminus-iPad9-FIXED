@@ -37,11 +37,15 @@
   },
   "kernel_sha256": "b05907a11b644f348d95c1d0bc6698256c12d2b8e587cd61998d45b2038ee37c",
   "machine": "iPad12,1",
-  "runtime_validated": false,
+  "runtime_validated": true,
   "runtime_validation": {
-    "capabilities": "0xbff"
+    "capabilities": "0xbff",
+    "kaslr_slide": "0x403a0000",
+    "kernel_base": "0xfffffff0473ac000",
+    "notes": "On-device 2026-12-26: HWX native_read/zero layouts, templates, KASLR disclosure, EXACT_SCRATCH READY (82 writes), and KRW_API INIT ready all PASS. PROOF_BULK failed: acknowledgement cache observed 0x8 instead of bulkReadDataBase+slide 0xfffffff04afb98ec; needs the +0x8000 host_statistics64 data bases (IPAD9_FIXUP_BASE_PLUS_8000=1).",
+    "proof_bulk": "FAIL-ack-needs-plus-8000"
   },
   "schema": 1,
-  "status": "derived-off-device-needs-hardware-proof",
-  "templates_validated": false
+  "status": "hardware-partial-kaslr-and-krw-init-pass-bulk-ack-pending-plus-8000",
+  "templates_validated": true
 }
