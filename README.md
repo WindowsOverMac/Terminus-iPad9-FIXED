@@ -78,7 +78,11 @@ xcodebuild -project Terminus.xcodeproj -scheme Terminus -configuration Release \
   GCC_PREPROCESSOR_DEFINITIONS='$(inherited) IPAD9_FIXUP_BASE_PLUS_8000=1' \
   archive
 ```
-احذف `GCC_PREPROCESSOR_DEFINITIONS` لاستخدام النسخة الافتراضية. يتطلب Xcode يدعم iOS/iPadOS 27 SDK.
+احذف `GCC_PREPROCESSOR_DEFINITIONS` لاستخدام النسخة الافتراضية. يعمل البناء على Xcode 26.x أو 27 (تم استبدال اعتماد `krw.m` على ترويسات `vm_statistics64` بتخطيط iOS 27 مستقل عن الـ SDK، مع `-target arm64-apple-ios27.0`).
+
+## البناء عبر Codemagic
+
+الملف `codemagic.yaml` في جذر المستودع يعرّف workflow-jين: `build-ipad9-unsigned` (لا يحتاج شهادة) و`build-ipad9-signed` (يستخدم Environment Group باسم `terminus_signing` يحوي `SIGNING_P12` و`SIGNING_P12_PASSWORD` و`SIGNING_PROVISION_PROFILE` و`SIGNING_IDENTITY` الاختياري). اربط المستودع في Codemagic واختر أحد الـ workflows. لتبديل عناوين `host_statistics64` إلى `+0x8000`، ضع المتغير `EXTRA_DEFS` بقيمة `IPAD9_FIXUP_BASE_PLUS_8000=1`.
 
 ## التحقق على الجهاز
 
