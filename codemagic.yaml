@@ -9,9 +9,8 @@ workflows:
     instance_type: mac_mini_m2
     environment:
       xcode: latest
-      vars:
-        # Set to "IPAD9_FIXUP_BASE_PLUS_8000=1" to try the +0x8000 host-cache bases.
-        EXTRA_DEFS: ""
+      # Optional: add env var EXTRA_DEFS = "IPAD9_FIXUP_BASE_PLUS_8000=1"
+      # to try the +0x8000 host-cache bases.
     scripts:
       - name: Check Xcode toolchain
         script: |
@@ -28,7 +27,7 @@ workflows:
             -destination 'generic/platform=iOS' \
             -archivePath "$CM_BUILD_DIR/build/Terminus.xcarchive" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            GCC_PREPROCESSOR_DEFINITIONS="\$(inherited) $EXTRA_DEFS" \
+            GCC_PREPROCESSOR_DEFINITIONS="\$(inherited) ${EXTRA_DEFS:-}" \
             archive
           mkdir -p build/Payload
           cp -R build/Terminus.xcarchive/Products/Applications/Terminus.app build/Payload/
@@ -50,8 +49,8 @@ workflows:
       #   SIGNING_IDENTITY            (optional, e.g. "iPhone Developer: Name (TEAMID)")
       groups:
         - terminus_signing
-      vars:
-        EXTRA_DEFS: ""
+      # Optional: add env var EXTRA_DEFS = "IPAD9_FIXUP_BASE_PLUS_8000=1"
+      # to try the +0x8000 host-cache bases.
     scripts:
       - name: Check Xcode toolchain
         script: |
@@ -100,7 +99,7 @@ workflows:
             CODE_SIGN_IDENTITY="$CODE_SIGN_IDENTITY" \
             PROVISIONING_PROFILE_SPECIFIER="$PROVISIONING_PROFILE_SPECIFIER" \
             OTHER_CODE_SIGN_FLAGS="--keychain $SIGN_KEYCHAIN" \
-            GCC_PREPROCESSOR_DEFINITIONS="\$(inherited) $EXTRA_DEFS" \
+            GCC_PREPROCESSOR_DEFINITIONS="\$(inherited) ${EXTRA_DEFS:-}" \
             archive
           cat > "$CM_BUILD_DIR/ExportOptions.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
