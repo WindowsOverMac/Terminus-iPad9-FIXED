@@ -1,0 +1,134 @@
+# Codemagic CI for Terminus-iPad9 (iPad12,1 / iPadOS 27.0.1 24A446)
+# Add this file to https://github.com/modey219/Terminus-iPad9 and start a build.
+# Requires a macOS runner with Xcode 27 (iOS/iPadOS 27 SDK).
+
+workflows:
+  build-ipad9-unsigned:
+    name: Terminus-iPad9 (unsigned IPA)
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+      vars:
+        # Set to "IPAD9_FIXUP_BASE_PLUS_8000=1" to try the +0x8000 host-cache bases.
+        EXTRA_DEFS: ""
+    scripts:
+      - name: Check Xcode and iOS 27 SDK
+        script: |
+          set -e
+          xcodebuild -version
+          SDK="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iOS SDK: $SDK"
+          MAJOR="${SDK%%.*}"
+          if [ "$MAJOR" -lt 27 ]; then
+            echo "::error::Xcode iOS SDK 27 is required (found $SDK). Select a runner with Xcode 27."
+            exit 1
+          fi
+      - name: Archive and package unsigned IPA
+        script: |
+          set -e
+          cd "$CM_BUILD_DIR"
+          xcodebuild -project Terminus.xcodeproj -scheme Terminus \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$CM_BUILD_DIR/build/Terminus.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            GCC_PREPROCESSOR_DEFINITIONS="\$(inherited) $EXTRA_DEFS" \
+            archive
+          mkdir -p build/Payload
+          cp -R build/Terminus.xcarchive/Products/Applications/Terminus.app build/Payload/
+          (cd build && zip -qry "$CM_BUILD_DIR/Terminus-iPad9-unsigned.ipa" Payload)
+          ls -lh "$CM_BUILD_DIR/Terminus-iPad9-unsigned.ipa"
+    artifacts:
+      - Terminus-iPad9-unsigned.ipa
+
+  build-ipad9-signed:
+    name: Terminus-iPad9 (signed IPA)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+      # Codemagic Environment Group containing:
+      #   SIGNING_P12                 (base64 of Apple Development .p12)
+      #   SIGNING_P12_PASSWORD        (p12 password)
+      #   SIGNING_PROVISION_PROFILE   (base64 of .mobileprovision for com.0xjohnny.Terminus)
+      #   SIGNING_IDENTITY            (optional, e.g. "iPhone Developer: Name (TEAMID)")
+      groups:
+        - terminus_signing
+      vars:
+        EXTRA_DEFS: ""
+    scripts:
+      - name: Check Xcode and iOS 27 SDK
+        script: |
+          set -e
+          xcodebuild -version
+          SDK="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iOS SDK: $SDK"
+          MAJOR="${SDK%%.*}"
+          if [ "$MAJOR" -lt 27 ]; then
+            echo "::error::Xcode iOS SDK 27 is required (found $SDK). Select a runner with Xcode 27."
+            exit 1
+          fi
+      - name: Import signing certificate and provisioning profile
+        script: |
+          set -e
+          KEYCHAIN="$CM_BUILD_DIR/signing.keychain-db"
+          PW="terminus-ipad9-build"
+          security create-keychain -p "$PW" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$PW" "$KEYCHAIN"
+          echo "$SIGNING_P12" | base64 --decode > "$CM_BUILD_DIR/signing.p12"
+          security import "$CM_BUILD_DIR/signing.p12" -k "$KEYCHAIN" \
+            -P "$SIGNING_P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$PW" "$KEYCHAIN" >/dev/null
+          echo "SIGN_KEYCHAIN=$KEYCHAIN" >> "$CM_ENV"
+          LIST="$(security find-identity -v -p codesigning "$KEYCHAIN")"
+          echo "$LIST"
+          if [ -n "${SIGNING_IDENTITY:-}" ]; then
+            echo "CODE_SIGN_IDENTITY=$SIGNING_IDENTITY" >> "$CM_ENV"
+          else
+            CN="$(echo "$LIST" | grep -m1 'iPhone Developer' | sed -E 's/.*"([^"]+)".*/\1/')"
+            echo "CODE_SIGN_IDENTITY=$CN" >> "$CM_ENV"
+          fi
+          echo "$SIGNING_PROVISION_PROFILE" | base64 --decode > "$CM_BUILD_DIR/profile.mobileprovision"
+          UUID="$(security cms -D -i "$CM_BUILD_DIR/profile.mobileprovision" \
+            | /usr/libexec/PlistBuddy -c 'Print :UUID')"
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$CM_BUILD_DIR/profile.mobileprovision" \
+            "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          echo "PROVISIONING_PROFILE_SPECIFIER=$UUID" >> "$CM_ENV"
+      - name: Archive and export signed IPA
+        script: |
+          set -e
+          cd "$CM_BUILD_DIR"
+          xcodebuild -project Terminus.xcodeproj -scheme Terminus \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$CM_BUILD_DIR/build/Terminus.xcarchive" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="$CODE_SIGN_IDENTITY" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROVISIONING_PROFILE_SPECIFIER" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $SIGN_KEYCHAIN" \
+            GCC_PREPROCESSOR_DEFINITIONS="\$(inherited) $EXTRA_DEFS" \
+            archive
+          cat > "$CM_BUILD_DIR/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>development</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>$CODE_SIGN_IDENTITY</string>
+            <key>provisioningProfiles</key>
+            <dict><key>com.0xjohnny.Terminus</key><string>$PROVISIONING_PROFILE_SPECIFIER</string></dict>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$CM_BUILD_DIR/build/Terminus.xcarchive" \
+            -exportOptionsPlist "$CM_BUILD_DIR/ExportOptions.plist" \
+            -exportPath "$CM_BUILD_DIR/build/export" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $SIGN_KEYCHAIN"
+          cp "$CM_BUILD_DIR/build/export/Terminus.ipa" "$CM_BUILD_DIR/Terminus-iPad9-signed.ipa"
+          ls -lh "$CM_BUILD_DIR/Terminus-iPad9-signed.ipa"
+    artifacts:
+      - Terminus-iPad9-signed.ipa
