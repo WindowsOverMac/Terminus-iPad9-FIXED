@@ -1,0 +1,14 @@
+.DS_Store
+build*/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+__pycache__/
+*.py[cod]
+tools/**/build/
+tools/model_building/inspect_desc_extended
+*.ipa
+kernelcache*
+*.ipsw
+*.p12
+*.mobileprovision

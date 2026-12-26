@@ -1,0 +1,120 @@
+# Terminus-iPad9 — iPad 9 (iPadOS 27.0.1 / 24A446)
+
+ مبني على [Revealer-team/Terminus](https://github.com/Revealer-team/Terminus) مع بروفايل
+ **iPad12,1 / 24A446** مولَّد من `kernelcache.release.ipad12p` الحقيقي باستخدام
+ [c22dev/OffsetFinder2](https://github.com/c22dev/OffsetFinder2).
+
+ الهدف: توفير kernel read/write (ANE F2 plane-ID bug) يعمل على **iPad 9 (Wi-Fi, `iPad12,1`, A13/T8030)**
+ بنظام **iPadOS 27.0.1 (24A446)** كبديل عن المسار الخاص بـ `lara-f2` الذي يدعم فقط `iPhone17,5 / 24A435`.
+
+> **تنبيه مهم:** البروفايل مُشتق من الكيرنل كاش دون تجربة على جهاز حقيقي (لا أملك iPad ولا Mac).
+> يجب تشغيل `RUN TESTS` على جهازك للتحقق (`KRW PROOF PASS`). إن فشل `krw_init` في فحص
+> `host_statistics64`، أعد البناء بالمتغير `fixup-plus-8000` الموضح أدناه.
+
+---
+
+## لماذا لا يكفي تعديل `isunsupported.swift` في `lara-f2`؟
+
+`lara-f2` ليس «تطبيقًا عامًا + ملف أوفستات»: نواة الاستغلال `lara/kexploit/libkrw.m`،
+وقوالب `.hwx` (`f2leak_tpl.hwx`, `leak23.hwx`)، و68 أوفستًا، وRemoteCall/VFS/sandbox
+كلها مرتبطة بـ `iPhone17,5 / iPhone 16e` و`AppleH16ANEInterface` على `24A435`
+(انظر `docs/PORTING_LARA_F2.md`). لذلك استخدمنا **Terminus** كطبقة kernel R/W
+(وهي نفس الثغرة وتدعم 27.0–27.2.1) وأضفنا لها بروفايل iPad 9؛ وهي أقرب نقطة عمل فعلية
+لبناء تطبيق lara فوقها لاحقًا عبر واجهة `krw_*`.
+
+## الجهاز المدعوم
+
+| الحقل | القيمة |
+|---|---|
+| الجهاز | iPad 9 Wi-Fi (`iPad12,1`, board `J181AP`, A13 / T8030) |
+| النظام | iPadOS 27.0.1 (`24A446`) |
+| الكيرنل | `Darwin Kernel Version 27.0.0 ... RELEASE_ARM64_T8030` |
+| ANE kext | `com.apple.driver.AppleH11ANEInterface` (HWX subtype 3 / h12) |
+| IPSW | `iPad_10.2_2021_27.0.1_24A446_Restore.ipsw` (`sha256: 5310baca...f0da6`) |
+| البروفايل | `ipad12,1-24A446` في `sources/krw/target_profile.m` |
+| الأوفستات | `offsets/iPad12,1 27.0.1 24A446.h` + `device_profiles/ipad12,1-24a446.json` |
+
+> إذا كان جهازك **iPad 9 Cellular (`iPad12,2`)** أو بناءً مختلفًا عن `24A446`،
+> لا يعمل هذا البروفايل؛ أولّد لك بروفايلًا جديدًا من الـ IPSW الخاص بجهازك.
+
+## بناء IPA عبر GitHub Actions (بدون Mac)
+
+المستودع يحتوي `.github/workflows/build-ipad9.yml`:
+
+1. افتح **Actions → Build Terminus-iPad9 IPA → Run workflow**.
+2. اختر `variant`:
+   - `kernelcache-exact` (الافتراضي): عناوين `host_statistics64` حسب اشتقاق OffsetFinder2
+     (`base = __TEXT - 0x8000`).
+   - `fixup-plus-8000`: نفس عناوين Terminus المُتحقَّق منها على `iphone12,8-24A446`
+     (`+0x8000`). جرّب هذا الخيار إذا فشل الخيار الأول على الجهاز.
+3. اختر `signing`:
+   - `auto`: يوقّع الـ IPA إذا أضفت الأسرار أدناه، وإلا ينتج IPA غير موقّع.
+   - `unsigned`: IPA غير موقّع لتوقيعه محليًا بـ Sideloadly / AltStore.
+   - `signed`: يُجبر التوقيع ويفشل إن لم تكن الأسرار مضبوطة.
+4. حمّل الـ IPA من **Artifacts**.
+
+### توقيع IPA داخل GitHub (اختياري)
+
+أضف في **Settings → Secrets and variables → Actions → New repository secret**:
+
+| السر | المحتوى |
+|---|---|
+| `SIGNING_P12` | شهادة `Apple Development` بصيغة `.p12` مضمّنة بـ base64 |
+| `SIGNING_P12_PASSWORD` | كلمة مرور الـ `.p12` |
+| `SIGNING_PROVISION_PROFILE` | ملف `.mobileprovision` الذي يحتوي على UDID جهازك، بصيغة base64 |
+| `SIGNING_IDENTITY` | *(اختياري)* اسم الشهادة مثل `iPhone Developer: ...`؛ يُؤخذ تلقائيًا إن تُرك فارغًا |
+
+لتحويل ملف إلى base64 على Windows:
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("cert.p12")) | Set-Clipboard
+```
+ثم فعّل **Developer Mode** على iPad (Settings → Privacy & Security → Developer Mode) قبل التثبيت.
+
+## البناء محليًا على macOS
+
+```bash
+xcodebuild -project Terminus.xcodeproj -scheme Terminus -configuration Release \
+  -sdk iphoneos -destination 'generic/platform=iOS' \
+  GCC_PREPROCESSOR_DEFINITIONS='$(inherited) IPAD9_FIXUP_BASE_PLUS_8000=1' \
+  archive
+```
+احذف `GCC_PREPROCESSOR_DEFINITIONS` لاستخدام النسخة الافتراضية. يتطلب Xcode يدعم iOS/iPadOS 27 SDK.
+
+## التحقق على الجهاز
+
+افتح التطبيق واضغط **RUN TESTS**:
+- `PASS` + `Kernel base` / `Kernel slide` + `Capabilities: 0xbff` ⇒ البروفايل يعمل.
+- إن ظهر خطأ في `error 59 / bad program image` ⇒ جهاز A13 يحتاج مسار **compiler-clone transport**
+  بمعمارية `h12` ورمز MLIR `h12g` (موثّق في README الخاص بـ OffsetFinder2).
+- إن فشل فحص `host_statistics64` ⇒ جرّب متغير `IPAD9_FIXUP_BASE_PLUS_8000=1`.
+
+## إعادة توليد الأوفستات
+
+```bash
+pip3 install capstone
+brew install blacktop/tap/ipsw
+git clone https://github.com/c22dev/OffsetFinder2.git ../OffsetFinder2
+./scripts/generate_profile.sh
+```
+
+---
+
+## English summary
+
+This repo adds an `iPad12,1 / 24A446` (iPad 9 Wi-Fi, A13, iPadOS 27.0.1)
+target profile to Revealer-team/Terminus. Offsets were generated with
+c22dev/OffsetFinder2 from the real `iPad_10.2_2021_27.0.1_24A446_Restore.ipsw`
+kernelcache. ANE carrier geometry (235/236, 91/92, postLink 0, `read_h12_template`,
+`zero_h12_template`, capabilities `0xbff`) is adopted from Terminus' hardware-validated
+`iphone12,8-24A446` row (identical A13/H12 ANE generation and build); the three
+`host_statistics64` data bases have a compile-time `+0x8000` alternative if the
+chained-fixup derivation fails on device. A macOS GitHub Actions workflow builds
+a signed or unsigned IPA. **Not yet hardware-verified** — run `RUN TESTS` on device.
+
+## Credits & license
+
+- [Revealer-team/Terminus](https://github.com/Revealer-team/Terminus) — exploit and public `krw_*` API (GPLv3)
+- [c22dev/OffsetFinder2](https://github.com/c22dev/OffsetFinder2) — automatic profile generation (GPLv3; credit: c22dev)
+- [0xjohnny](https://x.com/0xjohnny) — the ANE kernel exploit
+- [Ping-2o/lara-f2](https://github.com/Ping-2o/lara-f2) — reference for the post-exploit toolbox
+- License: GPLv3 (see `LICENSE.txt`)
