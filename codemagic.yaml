@@ -36,6 +36,38 @@ workflows:
     artifacts:
       - Terminus-iPad9-unsigned.ipa
 
+  build-ipad9-fixup8000-unsigned:
+    name: Terminus-iPad9 (unsigned IPA, +0x8000 host-cache bases)
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+      vars:
+        EXTRA_DEFS: "IPAD9_FIXUP_BASE_PLUS_8000=1"
+    scripts:
+      - name: Check Xcode toolchain
+        script: |
+          set -e
+          xcodebuild -version
+          echo "iOS SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
+      - name: Archive and package unsigned IPA
+        script: |
+          set -e
+          cd "$CM_BUILD_DIR"
+          xcodebuild -project Terminus.xcodeproj -scheme Terminus \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$CM_BUILD_DIR/build/Terminus.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            GCC_PREPROCESSOR_DEFINITIONS="\$(inherited) $EXTRA_DEFS" \
+            archive
+          mkdir -p build/Payload
+          cp -R build/Terminus.xcarchive/Products/Applications/Terminus.app build/Payload/
+          (cd build && zip -qry "$CM_BUILD_DIR/Terminus-iPad9-unsigned-fixup8000.ipa" Payload)
+          ls -lh "$CM_BUILD_DIR/Terminus-iPad9-unsigned-fixup8000.ipa"
+    artifacts:
+      - Terminus-iPad9-unsigned-fixup8000.ipa
+
   build-ipad9-signed:
     name: Terminus-iPad9 (signed IPA)
     max_build_duration: 60
