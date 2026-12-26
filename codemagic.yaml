@@ -1,6 +1,6 @@
 # Codemagic CI for Terminus-iPad9 (iPad12,1 / iPadOS 27.0.1 24A446)
 # Add this file to https://github.com/modey219/Terminus-iPad9 and start a build.
-# Requires a macOS runner with Xcode 27 (iOS/iPadOS 27 SDK).
+# Works on Xcode 26.x / 27: krw.m uses an SDK-independent iOS 27 host_statistics64 layout.
 
 workflows:
   build-ipad9-unsigned:
@@ -13,17 +13,12 @@ workflows:
         # Set to "IPAD9_FIXUP_BASE_PLUS_8000=1" to try the +0x8000 host-cache bases.
         EXTRA_DEFS: ""
     scripts:
-      - name: Check Xcode and iOS 27 SDK
+      - name: Check Xcode toolchain
         script: |
           set -e
           xcodebuild -version
-          SDK="$(xcrun --sdk iphoneos --show-sdk-version)"
-          echo "iOS SDK: $SDK"
-          MAJOR="${SDK%%.*}"
-          if [ "$MAJOR" -lt 27 ]; then
-            echo "::error::Xcode iOS SDK 27 is required (found $SDK). Select a runner with Xcode 27."
-            exit 1
-          fi
+          echo "iOS SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "krw.m uses an SDK-independent iOS 27 host_statistics64 layout."
       - name: Archive and package unsigned IPA
         script: |
           set -e
@@ -58,17 +53,12 @@ workflows:
       vars:
         EXTRA_DEFS: ""
     scripts:
-      - name: Check Xcode and iOS 27 SDK
+      - name: Check Xcode toolchain
         script: |
           set -e
           xcodebuild -version
-          SDK="$(xcrun --sdk iphoneos --show-sdk-version)"
-          echo "iOS SDK: $SDK"
-          MAJOR="${SDK%%.*}"
-          if [ "$MAJOR" -lt 27 ]; then
-            echo "::error::Xcode iOS SDK 27 is required (found $SDK). Select a runner with Xcode 27."
-            exit 1
-          fi
+          echo "iOS SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "krw.m uses an SDK-independent iOS 27 host_statistics64 layout."
       - name: Import signing certificate and provisioning profile
         script: |
           set -e
