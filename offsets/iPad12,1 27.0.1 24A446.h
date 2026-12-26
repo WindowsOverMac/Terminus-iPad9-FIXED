@@ -10,10 +10,11 @@
  * the 24A446 AppleH11ANEInterface kext returns 237/238, 93/94, 0x2710 which
  * conflicts with those template planes.
  *
- * The three *DataBase addresses come from OffsetFinder2's chained-fixup
- * derivation (base = __TEXT vmaddr - 0x8000). Terminus' shipped
- * iphone12,8-24A446 row uses values +0x8000 higher; see
- * IPAD9_FIXUP_BASE_PLUS_8000 in sources/krw/target_profile.m.
+ * The three *DataBase addresses below are OffsetFinder2's chained-fixup
+ * derivation (base = __TEXT vmaddr - 0x8000). On-device iPad12,1/24A446
+ * PROOF_BULK showed these fail and the +0x8000 values (matching Terminus'
+ * validated iphone12,8-24A446 row) are required; target_profile.m now uses
+ * +0x8000 by default (define IPAD9_FIXUP_BASE_KERNELCACHE_EXACT=1 for these).
  *
  * Paste this entry into kProfiles[] in sources/krw/target_profile.m.
  */

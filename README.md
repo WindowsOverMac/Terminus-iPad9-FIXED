@@ -43,10 +43,10 @@
 
 1. افتح **Actions → Build Terminus-iPad9 IPA → Run workflow**.
 2. اختر `variant`:
-   - `kernelcache-exact` (الافتراضي): عناوين `host_statistics64` حسب اشتقاق OffsetFinder2
-     (`base = __TEXT - 0x8000`).
-   - `fixup-plus-8000`: نفس عناوين Terminus المُتحقَّق منها على `iphone12,8-24A446`
-     (`+0x8000`). جرّب هذا الخيار إذا فشل الخيار الأول على الجهاز.
+   - `fixup-plus-8000` (الافتراضي): عناوين `host_statistics64` المُتحقَّق منها على جهازك
+     (`+0x8000` فوق اشتقاق OffsetFinder2).
+   - `kernelcache-exact`: العناوين الخام من OffsetFinder2 (`base = __TEXT - 0x8000`)؛
+     فشلت على الجهاز في فحص `PROOF_BULK`.
 3. اختر `signing`:
    - `auto`: يوقّع الـ IPA إذا أضفت الأسرار أدناه، وإلا ينتج IPA غير موقّع.
    - `unsigned`: IPA غير موقّع لتوقيعه محليًا بـ Sideloadly / AltStore.
@@ -74,17 +74,15 @@
 
 ```bash
 xcodebuild -project Terminus.xcodeproj -scheme Terminus -configuration Release \
-  -sdk iphoneos -destination 'generic/platform=iOS' \
-  GCC_PREPROCESSOR_DEFINITIONS='$(inherited) IPAD9_FIXUP_BASE_PLUS_8000=1' \
-  archive
+  -sdk iphoneos -destination 'generic/platform=iOS' archive
 ```
-احذف `GCC_PREPROCESSOR_DEFINITIONS` لاستخدام النسخة الافتراضية. يعمل البناء على Xcode 26.x أو 27 (تم استبدال اعتماد `krw.m` على ترويسات `vm_statistics64` بتخطيط iOS 27 مستقل عن الـ SDK، مع `-target arm64-apple-ios27.0`).
+الافتراضي الآن هو `+0x8000`؛ لاستخدام العناوين الخام أضف `GCC_PREPROCESSOR_DEFINITIONS='$(inherited) IPAD9_FIXUP_BASE_KERNELCACHE_EXACT=1'`. يعمل البناء على Xcode 26.x أو 27 (تم استبدال اعتماد `krw.m` على ترويسات `vm_statistics64` بتخطيط iOS 27 مستقل عن الـ SDK، مع `-target arm64-apple-ios27.0`).
 
 ## البناء عبر Codemagic
 
 الملف `codemagic.yaml` في جذر المستودع يعرّف 3 workflows:
-- `build-ipad9-unsigned`: IPA غير موقّع بالعناوين المشتقّة من الكيرنل كاش.
-- `build-ipad9-fixup8000-unsigned`: نفس النسخة مع `IPAD9_FIXUP_BASE_PLUS_8000=1` (الموصى بها بعد نتيجة الاختبار أدناه).
+- `build-ipad9-unsigned`: IPA غير موقّع بعناوين `+0x8000` (الافتراضي المؤكَّد على جهازك؛ اختر هذا).
+- `build-ipad9-kernelcache-exact-unsigned`: العناوين الخام من OffsetFinder2 (للمقارنة فقط).
 - `build-ipad9-signed`: يوقّع الـ IPA باستخدام Environment Group باسم `terminus_signing` يحوي `SIGNING_P12` و`SIGNING_P12_PASSWORD` و`SIGNING_PROVISION_PROFILE` و`SIGNING_IDENTITY` الاختياري.
 
 اربط المستودع في Codemagic واختر الـ workflow المناسب.
@@ -95,7 +93,8 @@ xcodebuild -project Terminus.xcodeproj -scheme Terminus -configuration Release \
 - `PASS` + `Kernel base` / `Kernel slide` + `Capabilities: 0xbff` ⇒ البروفايل يعمل.
 - إن ظهر خطأ في `error 59 / bad program image` ⇒ جهاز A13 يحتاج مسار **compiler-clone transport**
   بمعمارية `h12` ورمز MLIR `h12g` (موثّق في README الخاص بـ OffsetFinder2).
-- إن فشل فحص `host_statistics64` ⇒ جرّب متغير `IPAD9_FIXUP_BASE_PLUS_8000=1`.
+- إن فشل فحص `host_statistics64` ⇒ جرّب بناء `build-ipad9-kernelcache-exact-unsigned`
+  (`-DIPAD9_FIXUP_BASE_KERNELCACHE_EXACT=1`).
 
 ### نتيجة الاختبار الحقيقي على iPad12,1 / 24A446 (ديسمبر 2026)
 
@@ -117,7 +116,7 @@ KBULK END partial=1 pointer_restored=1 ack_ready=0
 FAIL ... acknowledgement cache observed 0x0000000000000008
        instead of 0xfffffff04afb98ec; cleanup=PASS
 ```
-القيمة `0xfffffff04afb98ec` هي بالضبط `bulkReadDataBase + slide` من البروفايل الافتراضي؛ أي أن عناوين `host_statistics64` data bases تحتاج الإزاحة `+0x8000` (كما في بروفايل `iphone12,8-24A446` المُتحقَّق منه). **الحل:**ابنِ وثبّت `build-ipad9-fixup8000-unsigned` ثم أعد `RUN TESTS`؛ من المتوقع أن يظهر `KRW PROOF PASS`.
+القيمة `0xfffffff04afb98ec` هي بالضبط `bulkReadDataBase + slide` من البروفايل الافتراضي؛ أي أن عناوين `host_statistics64` data bases تحتاج الإزاحة `+0x8000` (كما في بروفايل `iphone12,8-24A446` المُتحقَّق منه). **الحل:**ابنِ وثبّت `build-ipad9-unsigned` (الافتراضي أصبح `+0x8000`) ثم أعد `RUN TESTS`؛ من المتوقع أن يظهر `KRW PROOF PASS`.
 
 ## إعادة توليد الأوفستات
 

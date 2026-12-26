@@ -6,11 +6,11 @@ on:
       variant:
         description: "host_statistics64 data-base convention"
         required: true
-        default: "kernelcache-exact"
+        default: "fixup-plus-8000"
         type: choice
         options:
-          - kernelcache-exact
           - fixup-plus-8000
+          - kernelcache-exact
       signing:
         description: "Sign with repository secrets, or produce an unsigned IPA for Sideloadly/AltStore"
         required: true
@@ -31,7 +31,7 @@ jobs:
     runs-on: macos-latest
     env:
       HAS_SIGNING_SECRETS: ${{ secrets.SIGNING_P12 != '' && secrets.SIGNING_P12_PASSWORD != '' && secrets.SIGNING_PROVISION_PROFILE != '' }}
-      INPUT_VARIANT: ${{ inputs.variant || 'kernelcache-exact' }}
+      INPUT_VARIANT: ${{ inputs.variant || 'fixup-plus-8000' }}
       INPUT_SIGNING: ${{ inputs.signing || 'auto' }}
     steps:
       - uses: actions/checkout@v4
@@ -102,11 +102,11 @@ jobs:
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "SUFFIX=unsigned" >> "$GITHUB_OUTPUT"
           fi
-          if [ "$INPUT_VARIANT" = "fixup-plus-8000" ]; then
-            echo "EXTRA_DEFS=IPAD9_FIXUP_BASE_PLUS_8000=1" >> "$GITHUB_OUTPUT"
-            echo "NAME_SUFFIX=-fixup8000" >> "$GITHUB_OUTPUT"
+          if [ "$INPUT_VARIANT" = "kernelcache-exact" ]; then
+            echo "EXTRA_DEFS=IPAD9_FIXUP_BASE_KERNELCACHE_EXACT=1" >> "$GITHUB_OUTPUT"
+            echo "NAME_SUFFIX=-kernelcache-exact" >> "$GITHUB_OUTPUT"
           else
-            echo "EXTRA_CFLAGS=" >> "$GITHUB_OUTPUT"
+            echo "EXTRA_DEFS=" >> "$GITHUB_OUTPUT"
             echo "NAME_SUFFIX=" >> "$GITHUB_OUTPUT"
           fi
 

@@ -543,11 +543,13 @@ static const KRWTargetProfile kProfiles[] = {
         // match the read_h12_template maps and is rejected by
         // KRWHWXResolveNativeReadLayout.
         //
-        // The three host_statistics64 data bases follow OffsetFinder2's
-        // chained-fixup derivation by default (base = __TEXT vmaddr - 0x8000).
-        // Terminus' shipped iphone12,8-24A446 row uses bases +0x8000 higher.
-        // If on-device krw_init fails at the host-cache / bulk-window check,
-        // rebuild with -DIPAD9_FIXUP_BASE_PLUS_8000=1.
+        // The three host_statistics64 data bases default to +0x8000 over
+        // OffsetFinder2's chained-fixup derivation, matching Terminus'
+        // hardware-validated iphone12,8-24A446 row. On-device iPad12,1/24A446
+        // PROOF_BULK confirmed the +0x8000 value: the kernelcache-exact bases
+        // produce "acknowledgement cache observed 0x8". Define
+        // -DIPAD9_FIXUP_BASE_KERNELCACHE_EXACT=1 only to restore the raw
+        // OffsetFinder2 derivation.
         .identifier = "ipad12,1-24A446",
         .machine = "iPad12,1",
         .build = "24A446",
@@ -571,14 +573,14 @@ static const KRWTargetProfile kProfiles[] = {
         .textExecBase = 0xfffffff00a098000ULL,
         .textExecProbeSize = 0x100000ULL,
         .hostVMInfo64ControlBase = 0xfffffff00ab8c0f0ULL,
-#if IPAD9_FIXUP_BASE_PLUS_8000
+#if !defined(IPAD9_FIXUP_BASE_KERNELCACHE_EXACT)
         .hostVMInfo64DataBase = 0xfffffff00ac21650ULL,
 #else
         .hostVMInfo64DataBase = 0xfffffff00ac19650ULL,
 #endif
         .hostVMInfo64Size = 0x1a0,
         .bulkReadControlBase = 0xfffffff00ab8c1e0ULL,
-#if IPAD9_FIXUP_BASE_PLUS_8000
+#if !defined(IPAD9_FIXUP_BASE_KERNELCACHE_EXACT)
         .bulkReadDataBase = 0xfffffff00ac218ecULL,
 #else
         .bulkReadDataBase = 0xfffffff00ac198ecULL,
@@ -586,7 +588,7 @@ static const KRWTargetProfile kProfiles[] = {
         .bulkReadFlavor = 3,
         .bulkReadCount = 4,
         .bulkReadAckControlBase = 0xfffffff00ab8c118ULL,
-#if IPAD9_FIXUP_BASE_PLUS_8000
+#if !defined(IPAD9_FIXUP_BASE_KERNELCACHE_EXACT)
         .bulkReadAckDataBase = 0xfffffff00ac217f0ULL,
 #else
         .bulkReadAckDataBase = 0xfffffff00ac197f0ULL,

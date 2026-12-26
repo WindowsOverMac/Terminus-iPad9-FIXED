@@ -50,5 +50,6 @@ RAW="$(find "$TMP/dec" -type f | head -n 1)"
 cat "$HERE/offsets/iPad12,1 27.0.1 24A446.h"
 echo
 echo "Generated offsets/iPad12,1 27.0.1 24A446.h"
-echo "The *DataBase fields follow the chained-fixup derivation (base = __TEXT - 0x8000)."
-echo "If on-device krw_init fails, rebuild with -DIPAD9_FIXUP_BASE_PLUS_8000=1 (+0x8000)."
+echo "The *DataBase fields here are the raw chained-fixup derivation (__TEXT - 0x8000)."
+echo "target_profile.m uses +0x8000 by default (hardware-validated on iPad12,1/24A446);"
+echo "define IPAD9_FIXUP_BASE_KERNELCACHE_EXACT=1 to build with these raw values."

@@ -9,8 +9,9 @@ workflows:
     instance_type: mac_mini_m2
     environment:
       xcode: latest
-      # Optional: add env var EXTRA_DEFS = "IPAD9_FIXUP_BASE_PLUS_8000=1"
-      # to try the +0x8000 host-cache bases.
+      # Default: +0x8000 host-cache bases (hardware-validated on iPad12,1/24A446).
+      # Optional: EXTRA_DEFS = "IPAD9_FIXUP_BASE_KERNELCACHE_EXACT=1"
+      # selects the raw OffsetFinder2 chained-fixup derivation.
     scripts:
       - name: Check Xcode toolchain
         script: |
@@ -36,14 +37,14 @@ workflows:
     artifacts:
       - Terminus-iPad9-unsigned.ipa
 
-  build-ipad9-fixup8000-unsigned:
-    name: Terminus-iPad9 (unsigned IPA, +0x8000 host-cache bases)
+  build-ipad9-kernelcache-exact-unsigned:
+    name: Terminus-iPad9 (unsigned IPA, raw kernelcache-exact bases)
     max_build_duration: 45
     instance_type: mac_mini_m2
     environment:
       xcode: latest
       vars:
-        EXTRA_DEFS: "IPAD9_FIXUP_BASE_PLUS_8000=1"
+        EXTRA_DEFS: "IPAD9_FIXUP_BASE_KERNELCACHE_EXACT=1"
     scripts:
       - name: Check Xcode toolchain
         script: |
@@ -63,10 +64,10 @@ workflows:
             archive
           mkdir -p build/Payload
           cp -R build/Terminus.xcarchive/Products/Applications/Terminus.app build/Payload/
-          (cd build && zip -qry "$CM_BUILD_DIR/Terminus-iPad9-unsigned-fixup8000.ipa" Payload)
-          ls -lh "$CM_BUILD_DIR/Terminus-iPad9-unsigned-fixup8000.ipa"
+          (cd build && zip -qry "$CM_BUILD_DIR/Terminus-iPad9-unsigned-kernelcache-exact.ipa" Payload)
+          ls -lh "$CM_BUILD_DIR/Terminus-iPad9-unsigned-kernelcache-exact.ipa"
     artifacts:
-      - Terminus-iPad9-unsigned-fixup8000.ipa
+      - Terminus-iPad9-unsigned-kernelcache-exact.ipa
 
   build-ipad9-signed:
     name: Terminus-iPad9 (signed IPA)
@@ -81,8 +82,9 @@ workflows:
       #   SIGNING_IDENTITY            (optional, e.g. "iPhone Developer: Name (TEAMID)")
       groups:
         - terminus_signing
-      # Optional: add env var EXTRA_DEFS = "IPAD9_FIXUP_BASE_PLUS_8000=1"
-      # to try the +0x8000 host-cache bases.
+      # Default: +0x8000 host-cache bases (hardware-validated on iPad12,1/24A446).
+      # Optional: EXTRA_DEFS = "IPAD9_FIXUP_BASE_KERNELCACHE_EXACT=1"
+      # selects the raw OffsetFinder2 chained-fixup derivation.
     scripts:
       - name: Check Xcode toolchain
         script: |

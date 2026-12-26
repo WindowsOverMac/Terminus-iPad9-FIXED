@@ -33,10 +33,10 @@ static NSString *SystemValue(const char *name)
     return [NSString stringWithFormat:
         @"Terminus-iPad9\n%@ / %@\n%@\n\nTap RUN TESTS to initialize and verify kernel I/O.\n",
         SystemValue("hw.machine"), SystemValue("kern.osversion"),
-#if IPAD9_FIXUP_BASE_PLUS_8000
-        @"profile: ipad12,1-24A446 (fixup base +0x8000)"];
-#else
+#if defined(IPAD9_FIXUP_BASE_KERNELCACHE_EXACT)
         @"profile: ipad12,1-24A446 (kernelcache-exact)"];
+#else
+        @"profile: ipad12,1-24A446 (fixup base +0x8000)"];
 #endif
 }
 
